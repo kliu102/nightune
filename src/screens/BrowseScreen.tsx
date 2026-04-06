@@ -102,10 +102,21 @@ export function BrowseScreen() {
       }
       return;
     }
-    // Queue all tracks from the same category so skip next/previous works
-    const categoryTracks = content[track.category] || [track];
-    const idx = categoryTracks.findIndex((t) => t.id === track.id);
-    player.setQueue(categoryTracks, idx >= 0 ? idx : 0);
+    // Audiobooks: queue all chapters from the same book for auto-advance
+    if (track.category === 'audiobooks') {
+      const categoryTracks = content[track.category] || [track];
+      // Find chapters from the same book
+      const colonIdx = track.title.indexOf(':');
+      const bookName = colonIdx > 0 ? track.title.substring(0, colonIdx).trim() : '';
+      const bookChapters = bookName
+        ? categoryTracks.filter((t) => t.title.startsWith(bookName + ':'))
+        : [track];
+      const idx = bookChapters.findIndex((t) => t.id === track.id);
+      player.setQueue(bookChapters, idx >= 0 ? idx : 0, true);
+    } else {
+      // Ambient sounds: play single track (loops automatically)
+      player.setQueue([track], 0, true);
+    }
   };
 
   // Group audiobooks by book title (extract book name before the colon)

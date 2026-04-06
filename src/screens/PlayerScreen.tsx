@@ -1,16 +1,20 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useState, useEffect } from 'react';
 import {
   View,
   Text,
+  Image,
   Pressable,
   ScrollView,
   ActivityIndicator,
   StyleSheet,
 } from 'react-native';
 import Slider from '@react-native-community/slider';
-import { colors, typography } from '../constants/theme';
+import { useSQLiteContext } from 'expo-sqlite';
+import { colors, typography, spacing } from '../constants/theme';
 import { Ionicons } from '@expo/vector-icons';
 import { usePlayerContext, FILTER_PRESETS, SPEED_OPTIONS, type FilterLevel } from '../hooks/usePlayer';
+import { useNavigation } from '@react-navigation/native';
+import { getPreviousTab } from '../utils/navigation';
 import { SleepTimer } from '../components/SleepTimer';
 import { SoundWave } from '../components/SoundWave';
 
@@ -24,7 +28,58 @@ function formatTime(seconds: number): string {
 
 export function PlayerScreen() {
   const player = usePlayerContext();
+  const db = useSQLiteContext();
+  const navigation = useNavigation();
   const [expandedPanel, setExpandedPanel] = useState<'filter' | 'speed' | 'timer' | 'skip' | null>(null);
+  const [showChapters, setShowChapters] = useState(false);
+  const [coverUrl, setCoverUrl] = useState<string | null>(null);
+
+  // Find cover for current track
+  useEffect(() => {
+    if (!player.currentTrack) {
+      setCoverUrl(null);
+      return;
+    }
+    // 1. Check current track metadata
+    if (player.currentTrack.metadata) {
+      try {
+        const meta = JSON.parse(player.currentTrack.metadata);
+        if (meta.coverUrl) { setCoverUrl(meta.coverUrl); return; }
+      } catch {}
+    }
+    // 2. Check other tracks in the queue for cover
+    for (const track of player.queue) {
+      if (track.metadata) {
+        try {
+          const meta = JSON.parse(track.metadata);
+          if (meta.coverUrl) { setCoverUrl(meta.coverUrl); return; }
+        } catch {}
+      }
+    }
+    // 3. Check DB for other chapters of the same book
+    if (player.currentTrack.category === 'audiobooks') {
+      const colonIdx = player.currentTrack.title.indexOf(':');
+      const bookName = colonIdx > 0 ? player.currentTrack.title.substring(0, colonIdx).trim() : '';
+      if (bookName) {
+        db.getAllAsync<{ metadata: string | null }>(
+          "SELECT metadata FROM content WHERE title LIKE ? AND metadata IS NOT NULL LIMIT 1",
+          `${bookName}:%`,
+        ).then((rows) => {
+          for (const row of rows) {
+            if (row.metadata) {
+              try {
+                const meta = JSON.parse(row.metadata);
+                if (meta.coverUrl) { setCoverUrl(meta.coverUrl); return; }
+              } catch {}
+            }
+          }
+          setCoverUrl(null);
+        }).catch(() => setCoverUrl(null));
+        return;
+      }
+    }
+    setCoverUrl(null);
+  }, [player.currentTrack?.id, player.currentTrack?.external_id, db]);
 
   const skipSeconds = player.skipIntroSeconds;
   const [showCustomSkip, setShowCustomSkip] = useState(false);
@@ -72,13 +127,42 @@ export function PlayerScreen() {
   };
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.scrollContent}>
+    <View style={styles.container}>
+      <Pressable style={styles.minimizeButton} onPress={() => navigation.navigate(getPreviousTab() as any)}>
+        <Ionicons name="chevron-down" size={28} color={colors.textSecondary} />
+      </Pressable>
+      <ScrollView style={styles.scrollView} contentContainerStyle={styles.scrollContent}>
       <View style={styles.controls}>
         <View style={styles.trackInfo}>
-          <Text style={styles.trackTitle}>{player.currentTrack.title}</Text>
-          <Text style={styles.trackMeta}>
-            {player.currentTrack.category.replace('_', ' ')}
-          </Text>
+          {(() => {
+            const isAudiobook = player.currentTrack.category === 'audiobooks';
+            const colonIdx = player.currentTrack.title.indexOf(':');
+            const bookName = colonIdx > 0 ? player.currentTrack.title.substring(0, colonIdx).trim() : player.currentTrack.title;
+            const chapterName = colonIdx > 0 ? player.currentTrack.title.substring(colonIdx + 1).trim() : '';
+
+            if (isAudiobook && coverUrl) {
+              return (
+                <Image source={{ uri: coverUrl }} style={styles.trackCover} />
+              );
+            }
+
+            if (isAudiobook) {
+              return (
+                <View style={[styles.trackCover, styles.trackCoverPlaceholder]}>
+                  <Text style={{ fontSize: 40 }}>📖</Text>
+                </View>
+              );
+            }
+
+            return (
+              <>
+                <Text style={styles.trackTitle}>{player.currentTrack.title}</Text>
+                <Text style={styles.trackMeta}>
+                  {player.currentTrack.category.replace('_', ' ')}
+                </Text>
+              </>
+            );
+          })()}
         </View>
 
         <View style={styles.waveContainer}>
@@ -299,53 +383,74 @@ export function PlayerScreen() {
         )}
       </View>
 
-      {/* Playlist */}
-      {player.queue.length > 1 && (
-        <View style={styles.playlist}>
-          <Text style={styles.playlistTitle}>
-            Queue · {player.queueIndex + 1}/{player.queue.length}
-          </Text>
-          {player.queue.map((track, idx) => {
-            const isActive = idx === player.queueIndex;
-            const trackTitle = track.title.includes(':')
-              ? track.title.substring(track.title.indexOf(':') + 1).trim()
-              : track.title;
-            return (
-              <Pressable
-                key={`${track.id}_${track.external_id}_${idx}`}
-                style={[styles.playlistRow, isActive && styles.playlistRowActive]}
-                onPress={() => {
-                  if (isActive) {
-                    player.isPlaying ? player.pause() : player.resume();
-                  } else {
-                    player.setQueue(player.queue, idx, true);
-                  }
-                }}
-              >
-                <View style={styles.playlistNumber}>
-                  {isActive && player.isPlaying ? (
-                    <View style={styles.playlistPause}>
-                      <View style={styles.playlistPauseBar} />
-                      <View style={styles.playlistPauseBar} />
-                    </View>
-                  ) : (
-                    <Text style={[styles.playlistIdx, isActive && styles.playlistIdxActive]}>
-                      {idx + 1}
-                    </Text>
-                  )}
-                </View>
-                <Text
-                  style={[styles.playlistTrackTitle, isActive && styles.playlistTrackActive]}
-                  numberOfLines={1}
-                >
-                  {trackTitle}
+      {/* Book chapter info (only for audiobooks with multiple chapters) */}
+      {player.queue.length > 1 && player.currentTrack?.category === 'audiobooks' && (() => {
+        const colonIdx = player.currentTrack.title.indexOf(':');
+        const bookName = colonIdx > 0 ? player.currentTrack.title.substring(0, colonIdx).trim() : player.currentTrack.title;
+        const chapterName = colonIdx > 0 ? player.currentTrack.title.substring(colonIdx + 1).trim() : '';
+
+        return (
+          <View style={styles.bookSection}>
+            <View style={styles.bookHeader}>
+              <View style={styles.bookInfo}>
+                <Text style={styles.bookName}>{bookName}</Text>
+                <Text style={styles.chapterInfoText}>
+                  Chapter {player.queueIndex + 1} of {player.queue.length}
+                  {chapterName ? ` · ${chapterName}` : ''}
                 </Text>
+              </View>
+              <Pressable onPress={() => setShowChapters(!showChapters)}>
+                <Text style={styles.chaptersToggle}>{showChapters ? 'Hide' : 'Chapters'}</Text>
               </Pressable>
-            );
-          })}
-        </View>
-      )}
+            </View>
+
+            {showChapters && (
+              <View style={styles.chapterList}>
+                {player.queue.map((track, idx) => {
+                  const isActive = idx === player.queueIndex;
+                  const title = track.title.includes(':')
+                    ? track.title.substring(track.title.indexOf(':') + 1).trim()
+                    : track.title;
+                  return (
+                    <Pressable
+                      key={`${track.id}_${track.external_id}_${idx}`}
+                      style={[styles.chapterRow, isActive && styles.chapterRowActive]}
+                      onPress={() => {
+                        if (isActive) {
+                          player.isPlaying ? player.pause() : player.resume();
+                        } else {
+                          player.setQueue(player.queue, idx, true);
+                        }
+                      }}
+                    >
+                      <View style={styles.chapterNumber}>
+                        {isActive && player.isPlaying ? (
+                          <View style={styles.chapterPause}>
+                            <View style={styles.chapterPauseBar} />
+                            <View style={styles.chapterPauseBar} />
+                          </View>
+                        ) : (
+                          <Text style={[styles.chapterIdx, isActive && styles.chapterIdxActive]}>
+                            {idx + 1}
+                          </Text>
+                        )}
+                      </View>
+                      <Text
+                        style={[styles.chapterTitle, isActive && styles.chapterTitleActive]}
+                        numberOfLines={1}
+                      >
+                        {title}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            )}
+          </View>
+        );
+      })()}
     </ScrollView>
+    </View>
   );
 }
 
@@ -353,9 +458,17 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.background,
+    paddingTop: 50,
+  },
+  minimizeButton: {
+    paddingLeft: spacing.screenPadding,
+    paddingVertical: 8,
+    alignSelf: 'flex-start',
+  },
+  scrollView: {
+    flex: 1,
   },
   scrollContent: {
-    paddingTop: 80,
     paddingBottom: 120,
   },
   controls: {
@@ -365,6 +478,17 @@ const styles = StyleSheet.create({
   trackInfo: {
     alignItems: 'center',
     marginBottom: 32,
+  },
+  trackCover: {
+    width: 140,
+    height: 140,
+    borderRadius: 12,
+    marginBottom: 16,
+  },
+  trackCoverPlaceholder: {
+    backgroundColor: colors.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   trackTitle: {
     color: colors.textTertiary,
@@ -562,57 +686,80 @@ const styles = StyleSheet.create({
     marginBottom: 8,
     textAlign: 'center',
   },
-  playlist: {
+  bookSection: {
     marginTop: 32,
-    paddingHorizontal: 20,
+    paddingHorizontal: spacing.screenPadding,
   },
-  playlistTitle: {
-    color: colors.textSecondary,
-    ...typography.sourceMeta,
+  bookHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
     marginBottom: 12,
   },
-  playlistRow: {
+  bookInfo: {
+    flex: 1,
+    marginRight: 12,
+  },
+  bookName: {
+    color: colors.textPrimary,
+    ...typography.trackTitle,
+    fontWeight: '600',
+    marginBottom: 2,
+  },
+  chapterInfoText: {
+    color: colors.textSecondary,
+    ...typography.sourceMeta,
+  },
+  chaptersToggle: {
+    color: colors.accent,
+    ...typography.sourceMeta,
+  },
+  chapterList: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.surface,
+  },
+  chapterRow: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingVertical: 10,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.surface,
   },
-  playlistRowActive: {
+  chapterRowActive: {
     backgroundColor: colors.surface,
-    marginHorizontal: -12,
-    paddingHorizontal: 12,
+    marginHorizontal: -spacing.screenPadding,
+    paddingHorizontal: spacing.screenPadding,
     borderRadius: 6,
     borderBottomWidth: 0,
   },
-  playlistNumber: {
+  chapterNumber: {
     width: 28,
     alignItems: 'center',
     marginRight: 10,
   },
-  playlistIdx: {
+  chapterIdx: {
     color: colors.textTertiary,
     ...typography.sourceMeta,
   },
-  playlistIdxActive: {
+  chapterIdxActive: {
     color: colors.accent,
   },
-  playlistPause: {
+  chapterPause: {
     flexDirection: 'row',
     gap: 2,
   },
-  playlistPauseBar: {
+  chapterPauseBar: {
     width: 3,
     height: 12,
     backgroundColor: colors.accent,
     borderRadius: 1,
   },
-  playlistTrackTitle: {
+  chapterTitle: {
     flex: 1,
     color: colors.textSecondary,
     ...typography.sourceMeta,
   },
-  playlistTrackActive: {
+  chapterTitleActive: {
     color: colors.accent,
   },
 });

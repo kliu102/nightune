@@ -366,11 +366,11 @@ export function DiscoverScreen() {
       category: 'audiobooks',
       duration_seconds: ch.duration,
       preview_url: ch.url,
-      metadata: null,
+      metadata: selectedBook.coverUrl ? JSON.stringify({ coverUrl: selectedBook.coverUrl }) : null,
       added_at: '',
     }));
     const idx = selectedBook.chapters.findIndex((ch) => ch.url === chapter.url);
-    player.setQueue(allTracks, idx >= 0 ? idx : 0);
+    player.setQueue(allTracks, idx >= 0 ? idx : 0, true);
   }, [player, selectedBook]);
 
   const playingUrl = player.isPlaying ? player.currentTrack?.external_id || null : null;

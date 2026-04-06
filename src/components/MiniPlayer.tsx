@@ -1,5 +1,5 @@
-import React, { useCallback, useRef } from 'react';
-import { View, Text, Image, Pressable, StyleSheet } from 'react-native';
+import React, { useCallback, useRef, useState } from 'react';
+import { View, Text, Image, Pressable, PanResponder, StyleSheet } from 'react-native';
 import { colors, typography } from '../constants/theme';
 import { usePlayerContext } from '../hooks/usePlayer';
 import { formatDuration } from '../utils/format';
@@ -11,6 +11,48 @@ interface Props {
 export function MiniPlayer({ onPress }: Props) {
   const { currentTrack, isPlaying, isLoading, positionSeconds, durationSeconds, resume, pause, stop, seekTo } = usePlayerContext();
   const progressWidthRef = useRef(0);
+  const durationRef = useRef(durationSeconds);
+  durationRef.current = durationSeconds;
+  const seekToRef = useRef(seekTo);
+  seekToRef.current = seekTo;
+  const scrubTimeRef = useRef(0);
+  const [scrubbing, setScrubbing] = useState(false);
+  const [scrubTime, setScrubTime] = useState(0);
+
+  const panResponder = useRef(
+    PanResponder.create({
+      onStartShouldSetPanResponder: () => true,
+      onMoveShouldSetPanResponder: () => true,
+      onPanResponderGrant: (e) => {
+        const x = e.nativeEvent.locationX;
+        const width = progressWidthRef.current;
+        const dur = durationRef.current;
+        if (width > 0 && dur > 0) {
+          const time = Math.max(0, Math.min(dur, (x / width) * dur));
+          scrubTimeRef.current = time;
+          setScrubTime(time);
+          setScrubbing(true);
+        }
+      },
+      onPanResponderMove: (e) => {
+        const x = e.nativeEvent.locationX;
+        const width = progressWidthRef.current;
+        const dur = durationRef.current;
+        if (width > 0 && dur > 0) {
+          const time = Math.max(0, Math.min(dur, (x / width) * dur));
+          scrubTimeRef.current = time;
+          setScrubTime(time);
+        }
+      },
+      onPanResponderRelease: () => {
+        seekToRef.current(scrubTimeRef.current);
+        setScrubbing(false);
+      },
+      onPanResponderTerminate: () => {
+        setScrubbing(false);
+      },
+    })
+  ).current;
 
   if (!currentTrack || isLoading) return null;
 
@@ -73,28 +115,26 @@ export function MiniPlayer({ onPress }: Props) {
         )}
       </Pressable>
 
-      {/* Progress bar — tappable to seek */}
-      <Pressable
+      {/* Progress bar — drag to seek */}
+      <View
         style={styles.progressTouchArea}
         onLayout={(e) => { progressWidthRef.current = e.nativeEvent.layout.width; }}
-        onPress={(e) => {
-          const x = e.nativeEvent.locationX;
-          const width = progressWidthRef.current;
-          if (width > 0 && durationSeconds > 0) {
-            const ratio = Math.max(0, Math.min(1, x / width));
-            seekTo(ratio * durationSeconds);
-          }
-        }}
+        {...panResponder.panHandlers}
       >
+        {scrubbing && (
+          <View style={[styles.scrubTooltip, { left: Math.max(20, Math.min(progressWidthRef.current - 20, (scrubTime / (durationSeconds || 1)) * progressWidthRef.current)) }]}>
+            <Text style={styles.scrubTooltipText}>{formatDuration(scrubTime)}</Text>
+          </View>
+        )}
         <View style={styles.progressLine}>
           <View
             style={[
               styles.progressFill,
-              { width: durationSeconds > 0 ? `${(positionSeconds / durationSeconds) * 100}%` : '0%' },
+              { width: durationSeconds > 0 ? `${((scrubbing ? scrubTime : positionSeconds) / durationSeconds) * 100}%` : '0%' },
             ]}
           />
         </View>
-      </Pressable>
+      </View>
     </Pressable>
   );
 }
@@ -114,6 +154,20 @@ const styles = StyleSheet.create({
     right: 0,
     height: 14,
     justifyContent: 'center',
+  },
+  scrubTooltip: {
+    position: 'absolute',
+    top: -24,
+    transform: [{ translateX: -20 }],
+    backgroundColor: colors.accent,
+    borderRadius: 4,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+  },
+  scrubTooltipText: {
+    color: colors.background,
+    fontSize: 10,
+    fontWeight: '600',
   },
   progressLine: {
     height: 3,

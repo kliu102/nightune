@@ -78,7 +78,7 @@ export function BookDetailScreen({ bookName, chapters, coverUrl, onBack, onDelet
   }, [chapters]);
 
   const handlePlayAll = () => {
-    player.setQueue(chapters);
+    player.setQueue(chapters, 0, true);
   };
 
   const handlePlayChapter = (chapter: ContentRow) => {
@@ -91,7 +91,7 @@ export function BookDetailScreen({ bookName, chapters, coverUrl, onBack, onDelet
       return;
     }
     const idx = chapters.indexOf(chapter);
-    player.setQueue(chapters, idx);
+    player.setQueue(chapters, idx, true);
   };
 
   const handleDownloadAll = useCallback(async () => {

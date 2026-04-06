@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { View, Text, Pressable, TextInput, StyleSheet } from 'react-native';
+import { View, Text, Pressable, StyleSheet } from 'react-native';
+import Slider from '@react-native-community/slider';
 import { colors, typography } from '../constants/theme';
 
 interface Props {
@@ -128,25 +129,19 @@ export function SleepTimer({ onTimerExpired, isPlaying }: Props) {
 
       {showCustom && (
         <View style={styles.customRow}>
-          <TextInput
-            style={styles.customInput}
-            value={customValue}
-            onChangeText={(text) => setCustomValue(text.replace(/[^0-9]/g, ''))}
-            placeholder="min"
-            placeholderTextColor={colors.textTertiary}
-            keyboardType="number-pad"
-            maxLength={3}
-            autoFocus
+          <Text style={styles.customValue}>{customValue || '30'}m</Text>
+          <Slider
+            style={styles.customSlider}
+            minimumValue={1}
+            maximumValue={180}
+            step={1}
+            value={customValue ? parseInt(customValue) : 30}
+            onValueChange={(val) => setCustomValue(String(Math.round(val)))}
+            onSlidingComplete={(val) => startTimer(Math.round(val))}
+            minimumTrackTintColor={colors.accent}
+            maximumTrackTintColor={colors.textTertiary + '40'}
+            thumbTintColor={colors.accent}
           />
-          <Pressable
-            style={[styles.setButton, !customValue && styles.setButtonDisabled]}
-            onPress={() => customValue && startTimer(Number(customValue))}
-            disabled={!customValue}
-          >
-            <Text style={[styles.setButtonText, !customValue && styles.setButtonTextDisabled]}>
-              Set
-            </Text>
-          </Pressable>
         </View>
       )}
     </View>
@@ -198,34 +193,19 @@ const styles = StyleSheet.create({
   customRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginTop: 12,
-    gap: 8,
+    marginTop: 10,
+    width: '100%',
+    paddingHorizontal: 8,
   },
-  customInput: {
-    backgroundColor: colors.surface,
-    color: colors.textPrimary,
-    borderRadius: 8,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    width: 80,
-    textAlign: 'center',
-    ...typography.sourceMeta,
-  },
-  setButton: {
-    backgroundColor: colors.accent,
-    borderRadius: 8,
-    paddingHorizontal: 20,
-    paddingVertical: 10,
-  },
-  setButtonDisabled: {
-    backgroundColor: colors.textTertiary,
-  },
-  setButtonText: {
-    color: colors.background,
-    ...typography.sourceMeta,
+  customValue: {
+    color: colors.accent,
+    fontSize: 14,
     fontWeight: '600',
+    width: 40,
+    textAlign: 'center',
   },
-  setButtonTextDisabled: {
-    color: colors.textSecondary,
+  customSlider: {
+    flex: 1,
+    height: 30,
   },
 });

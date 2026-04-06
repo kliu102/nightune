@@ -27,6 +27,7 @@ import { DiscoverScreen } from './src/screens/DiscoverScreen';
 import { usePlaybackLogger } from './src/hooks/usePlaybackLogger';
 import { STARTER_PACK } from './src/data/starterPack';
 import { detectSleepOnset, shouldShowMorningPrompt } from './src/services/sleepDetection';
+import { setPreviousTab } from './src/utils/navigation';
 
 const Tab = createBottomTabNavigator();
 
@@ -49,11 +50,20 @@ function AppContent() {
   const logEvent = usePlaybackLogger();
   const navigation = useNavigation<any>();
   const [currentRoute, setCurrentRoute] = useState('Browse');
+  const [previousRoute, setPreviousRoute] = useState('Browse');
 
   useEffect(() => {
     const unsubscribe = navigation.addListener('state', () => {
       const route = navigation.getCurrentRoute?.();
-      if (route) setCurrentRoute(route.name);
+      if (route) {
+        setCurrentRoute((prev) => {
+          if (prev !== 'Playing' && route.name === 'Playing') {
+            setPreviousRoute(prev);
+            setPreviousTab(prev);
+          }
+          return route.name;
+        });
+      }
     });
     return unsubscribe;
   }, [navigation]);

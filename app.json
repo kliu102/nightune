@@ -14,7 +14,10 @@
     },
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "com.nightune.app"
+      "bundleIdentifier": "com.nightune.app",
+      "infoPlist": {
+        "UIBackgroundModes": ["audio"]
+      }
     },
     "plugins": [
       [
