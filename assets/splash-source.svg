@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1284" height="2778" viewBox="0 0 1284 2778">
+  <!-- Full dark background -->
+  <rect width="1284" height="2778" fill="#0a0a0f"/>
+
+  <!-- Crescent moon (centered) -->
+  <circle cx="572" cy="1300" r="90" fill="#D4A574"/>
+  <circle cx="602" cy="1280" r="80" fill="#0a0a0f"/>
+
+  <!-- Sound waves -->
+  <path d="M 640 1230 Q 670 1300, 640 1370"
+        stroke="#D4A574" stroke-width="6" fill="none" stroke-linecap="round" opacity="0.9"/>
+  <path d="M 665 1205 Q 710 1300, 665 1395"
+        stroke="#D4A574" stroke-width="6" fill="none" stroke-linecap="round" opacity="0.6"/>
+  <path d="M 690 1180 Q 750 1300, 690 1420"
+        stroke="#D4A574" stroke-width="6" fill="none" stroke-linecap="round" opacity="0.35"/>
+
+  <!-- App name -->
+  <text x="642" y="1500" text-anchor="middle" font-family="SF Pro Display, Helvetica, Arial"
+        font-size="42" font-weight="200" fill="#D4A574" opacity="0.7" letter-spacing="6">
+    NIGHTUNE
+  </text>
+</svg>

@@ -32,6 +32,10 @@ yarn-error.*
 
 # local env files
 .env*.local
+.env
+
+# Bundled audio files (download separately, see README)
+assets/audio/*.mp3
 
 # typescript
 *.tsbuildinfo

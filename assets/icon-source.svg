@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <rect width="1024" height="1024" rx="220" fill="#0a0a0f"/>
+
+  <!-- Crescent moon -->
+  <circle cx="420" cy="440" r="180" fill="#D4A574"/>
+  <circle cx="480" cy="400" r="160" fill="#0a0a0f"/>
+
+  <!-- Sound waves emanating from the moon -->
+  <!-- Wave 1 (closest) -->
+  <path d="M 560 340 Q 620 440, 560 540"
+        stroke="#D4A574" stroke-width="12" fill="none" stroke-linecap="round" opacity="0.9"/>
+
+  <!-- Wave 2 -->
+  <path d="M 610 290 Q 700 440, 610 590"
+        stroke="#D4A574" stroke-width="12" fill="none" stroke-linecap="round" opacity="0.6"/>
+
+  <!-- Wave 3 (farthest) -->
+  <path d="M 660 240 Q 780 440, 660 640"
+        stroke="#D4A574" stroke-width="12" fill="none" stroke-linecap="round" opacity="0.35"/>
+
+  <!-- Subtle stars -->
+  <circle cx="750" cy="250" r="4" fill="#D4A574" opacity="0.4"/>
+  <circle cx="820" cy="350" r="3" fill="#D4A574" opacity="0.3"/>
+  <circle cx="300" cy="680" r="3.5" fill="#D4A574" opacity="0.35"/>
+  <circle cx="700" cy="700" r="3" fill="#D4A574" opacity="0.25"/>
+
+  <!-- App name -->
+  <text x="512" y="820" text-anchor="middle" font-family="SF Pro Display, Helvetica, Arial"
+        font-size="100" font-weight="200" fill="#D4A574" opacity="0.7" letter-spacing="8">
+    NIGHTUNE
+  </text>
+</svg>
