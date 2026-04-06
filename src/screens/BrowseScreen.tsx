@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   View,
   Text,
@@ -14,9 +14,6 @@ import { colors, typography, spacing } from '../constants/theme';
 import { CATEGORIES, type Category } from '../db/schema';
 import {
   getContentByCategory,
-  getAllContent,
-  getAllPlaybackEvents,
-  getSleepSessions,
   getRecentBookmarks,
   getContentById,
   type ContentRow,
@@ -25,10 +22,9 @@ import { ContentCard } from '../components/ContentCard';
 import { CategoryPill } from '../components/CategoryPill';
 import { BookDetailScreen } from '../components/BookDetailScreen';
 import { usePlayerContext } from '../hooks/usePlayer';
-import { buildTonightsMix } from '../services/recommendation';
 import { formatDuration } from '../utils/format';
 
-import { useFocusEffect } from '@react-navigation/native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
 
 const CATEGORY_LABELS: Record<Category, string> = {
   rain: 'Rain',
@@ -41,12 +37,23 @@ const CATEGORY_LABELS: Record<Category, string> = {
 export function BrowseScreen() {
   const db = useSQLiteContext();
   const player = usePlayerContext();
+  const navigation = useNavigation();
   const [selectedCategory, setSelectedCategory] = useState<Category | null>(null);
   const [content, setContent] = useState<Record<string, ContentRow[]>>({});
-  const [tonightsMix, setTonightsMix] = useState<ContentRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedBook, setSelectedBook] = useState<{ name: string; chapters: ContentRow[]; coverUrl: string | null } | null>(null);
   const [continueReading, setContinueReading] = useState<{ track: ContentRow; bookName: string; coverUrl: string | null }[]>([]);
+  const scrollRef = useRef<ScrollView>(null);
+
+  // Tap Browse tab again → reset to top view
+  useEffect(() => {
+    const unsubscribe = navigation.addListener('tabPress', () => {
+      setSelectedBook(null);
+      setSelectedCategory(null);
+      scrollRef.current?.scrollTo({ y: 0, animated: true });
+    });
+    return unsubscribe;
+  }, [navigation]);
 
   const loadContent = useCallback(async () => {
     setLoading(true);
@@ -55,13 +62,6 @@ export function BrowseScreen() {
       byCategory[cat] = await getContentByCategory(db, cat);
     }
     setContent(byCategory);
-
-    // Build tonight's mix
-    const all = await getAllContent(db);
-    const events = await getAllPlaybackEvents(db);
-    const sessions = await getSleepSessions(db);
-    const mix = buildTonightsMix(all, events, sessions, 10);
-    setTonightsMix(mix);
 
     // Load continue reading (audiobooks with bookmarks in progress)
     const recentBms = await getRecentBookmarks(db, 10);
@@ -106,12 +106,6 @@ export function BrowseScreen() {
     const categoryTracks = content[track.category] || [track];
     const idx = categoryTracks.findIndex((t) => t.id === track.id);
     player.setQueue(categoryTracks, idx >= 0 ? idx : 0);
-  };
-
-  const handlePlayMix = () => {
-    if (tonightsMix.length > 0) {
-      player.setQueue(tonightsMix);
-    }
   };
 
   // Group audiobooks by book title (extract book name before the colon)
@@ -173,29 +167,8 @@ export function BrowseScreen() {
   }
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.scrollContent}>
+    <ScrollView ref={scrollRef} style={styles.container} contentContainerStyle={styles.scrollContent}>
       <Text style={styles.header}>Nightune</Text>
-
-      {tonightsMix.length > 0 && (
-        <Pressable style={styles.mixCard} onPress={handlePlayMix}>
-          <Text style={styles.mixTitle}>Tonight's Mix</Text>
-          <Text style={styles.mixSubtitle}>
-            Based on your listening history
-          </Text>
-          <View style={styles.mixButton}>
-            <Text style={styles.mixButtonText}>Play Mix</Text>
-          </View>
-        </Pressable>
-      )}
-
-      {tonightsMix.length === 0 && (
-        <View style={styles.mixCard}>
-          <Text style={styles.mixTitle}>Tonight's Mix</Text>
-          <Text style={styles.mixSubtitle}>
-            Play a few nights and we'll build your mix.
-          </Text>
-        </View>
-      )}
 
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.pills}>
         <CategoryPill
@@ -414,35 +387,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.screenPadding,
     paddingTop: 60,
     paddingBottom: 20,
-  },
-  mixCard: {
-    backgroundColor: colors.surface,
-    marginHorizontal: spacing.screenPadding,
-    borderRadius: 12,
-    padding: 20,
-    marginBottom: spacing.sectionGap,
-  },
-  mixTitle: {
-    color: colors.textPrimary,
-    ...typography.categoryHeader,
-    marginBottom: 8,
-  },
-  mixSubtitle: {
-    color: colors.textSecondary,
-    ...typography.sourceMeta,
-  },
-  mixButton: {
-    backgroundColor: colors.accent,
-    borderRadius: 8,
-    paddingVertical: 10,
-    paddingHorizontal: 24,
-    alignSelf: 'flex-start',
-    marginTop: 16,
-  },
-  mixButtonText: {
-    color: colors.background,
-    ...typography.sourceMeta,
-    fontWeight: '600',
   },
   pills: {
     paddingHorizontal: spacing.screenPadding,

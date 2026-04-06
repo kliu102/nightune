@@ -3,7 +3,8 @@ import { StatusBar } from 'expo-status-bar';
 import { View, AppState, Animated, type AppStateStatus } from 'react-native';
 import * as SplashScreen from 'expo-splash-screen';
 import { NavigationContainer, DefaultTheme, useNavigation } from '@react-navigation/native';
-import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { createBottomTabNavigator, type BottomTabBarProps } from '@react-navigation/bottom-tabs';
+import { BottomTabBar } from '@react-navigation/bottom-tabs';
 import { SQLiteProvider, useSQLiteContext } from 'expo-sqlite';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { colors } from './src/constants/theme';
@@ -146,11 +147,19 @@ function AppContent() {
             tabBarStyle: {
               backgroundColor: colors.background,
               borderTopColor: colors.textTertiary,
-              borderTopWidth: 0.5,
+              borderTopWidth: 0,
             },
             tabBarActiveTintColor: colors.accent,
             tabBarInactiveTintColor: colors.textSecondary,
           }}
+          tabBar={(props) => (
+            <View>
+              {currentRoute !== 'Playing' && (
+                <MiniPlayer onPress={() => navigation.navigate('Playing')} />
+              )}
+              <BottomTabBar {...props} />
+            </View>
+          )}
         >
           <Tab.Screen
             name="Browse"
@@ -193,10 +202,6 @@ function AppContent() {
             }}
           />
         </Tab.Navigator>
-
-        {currentRoute !== 'Playing' && (
-          <MiniPlayer onPress={() => navigation.navigate('Playing')} />
-        )}
 
         <MorningPrompt
           visible={showMorningPrompt}

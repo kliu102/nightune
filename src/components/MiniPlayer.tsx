@@ -1,147 +1,187 @@
-import React, { useEffect, useRef } from 'react';
-import { View, Text, Pressable, Animated, Easing, StyleSheet } from 'react-native';
+import React, { useCallback, useRef } from 'react';
+import { View, Text, Image, Pressable, StyleSheet } from 'react-native';
 import { colors, typography } from '../constants/theme';
 import { usePlayerContext } from '../hooks/usePlayer';
+import { formatDuration } from '../utils/format';
 
 interface Props {
   onPress: () => void;
 }
 
 export function MiniPlayer({ onPress }: Props) {
-  const { currentTrack, isPlaying, isLoading, resume, pause, stop } = usePlayerContext();
-  const spinAnim = useRef(new Animated.Value(0)).current;
-  const spinRef = useRef<Animated.CompositeAnimation | null>(null);
-
-  useEffect(() => {
-    if (isPlaying || isLoading) {
-      spinAnim.setValue(0);
-      spinRef.current = Animated.loop(
-        Animated.timing(spinAnim, {
-          toValue: 1,
-          duration: 4000,
-          easing: Easing.linear,
-          useNativeDriver: true,
-        }),
-      );
-      spinRef.current.start();
-    } else {
-      if (spinRef.current) spinRef.current.stop();
-    }
-    return () => {
-      if (spinRef.current) spinRef.current.stop();
-    };
-  }, [isPlaying, isLoading, spinAnim]);
+  const { currentTrack, isPlaying, isLoading, positionSeconds, durationSeconds, resume, pause, stop, seekTo } = usePlayerContext();
+  const progressWidthRef = useRef(0);
 
   if (!currentTrack || isLoading) return null;
 
-  const spin = spinAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: ['0deg', '360deg'],
-  });
+  const remaining = Math.max(0, durationSeconds - positionSeconds);
+
+  // Extract book name and chapter name
+  const colonIdx = currentTrack.title.indexOf(':');
+  const bookName = colonIdx > 0 ? currentTrack.title.substring(0, colonIdx).trim() : currentTrack.title;
+  const chapterName = colonIdx > 0 ? currentTrack.title.substring(colonIdx + 1).trim() : '';
+
+  // Try to get cover from metadata
+  let coverUrl: string | null = null;
+  if (currentTrack.metadata) {
+    try {
+      const meta = JSON.parse(currentTrack.metadata);
+      coverUrl = meta.coverUrl || null;
+    } catch {}
+  }
 
   return (
-    <View style={styles.container}>
-      <Pressable
-        style={styles.discButton}
-        onPress={onPress}
-        onLongPress={stop}
-        delayLongPress={800}
-      >
-        <View style={styles.discWrapper}>
-          <Animated.View style={[styles.disc, { transform: [{ rotate: spin }] }]}>
-            <View style={styles.discRing} />
-          </Animated.View>
-          <View style={styles.discCenter}>
-            {isPlaying ? (
-              <View style={styles.pauseIcon}>
-                <View style={styles.pauseBar} />
-                <View style={styles.pauseBar} />
-              </View>
-            ) : (
-              <View style={styles.playIcon} />
-            )}
-          </View>
+    <Pressable style={styles.container} onPress={onPress} onLongPress={stop} delayLongPress={800}>
+      {coverUrl ? (
+        <Image source={{ uri: coverUrl }} style={styles.cover} />
+      ) : (
+        <View style={[styles.cover, styles.coverPlaceholder]}>
+          <Text style={styles.coverIcon}>
+            {currentTrack.category === 'audiobooks' ? '📖' : '🎵'}
+          </Text>
         </View>
-        <Text style={styles.title} numberOfLines={1}>{currentTrack.title}</Text>
+      )}
+
+      <View style={styles.info}>
+        <Text style={styles.title} numberOfLines={1}>{bookName}</Text>
+        {chapterName ? (
+          <Text style={styles.subtitle} numberOfLines={1}>{chapterName}</Text>
+        ) : (
+          <Text style={styles.subtitle} numberOfLines={1}>
+            {currentTrack.category.replace('_', ' ')}
+          </Text>
+        )}
+      </View>
+
+      <Text style={styles.remaining}>{formatDuration(remaining)}</Text>
+
+      <Pressable
+        style={styles.playButton}
+        onPress={(e) => {
+          e.stopPropagation?.();
+          isPlaying ? pause() : resume();
+        }}
+        hitSlop={12}
+      >
+        {isPlaying ? (
+          <View style={styles.pauseIcon}>
+            <View style={styles.pauseBar} />
+            <View style={styles.pauseBar} />
+          </View>
+        ) : (
+          <View style={styles.playIcon} />
+        )}
       </Pressable>
-    </View>
+
+      {/* Progress bar — tappable to seek */}
+      <Pressable
+        style={styles.progressTouchArea}
+        onLayout={(e) => { progressWidthRef.current = e.nativeEvent.layout.width; }}
+        onPress={(e) => {
+          const x = e.nativeEvent.locationX;
+          const width = progressWidthRef.current;
+          if (width > 0 && durationSeconds > 0) {
+            const ratio = Math.max(0, Math.min(1, x / width));
+            seekTo(ratio * durationSeconds);
+          }
+        }}
+      >
+        <View style={styles.progressLine}>
+          <View
+            style={[
+              styles.progressFill,
+              { width: durationSeconds > 0 ? `${(positionSeconds / durationSeconds) * 100}%` : '0%' },
+            ]}
+          />
+        </View>
+      </Pressable>
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
-    position: 'absolute',
-    bottom: 90,
-    left: 16,
-  },
-  discButton: {
-    alignItems: 'center',
-  },
-  discWrapper: {
-    width: 56,
     height: 56,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  disc: {
-    position: 'absolute',
-    width: 56,
-    height: 56,
-    borderRadius: 28,
     backgroundColor: colors.surface,
-    borderWidth: 2,
-    borderColor: colors.accent,
-    borderTopColor: colors.accentDim + '40',
-    shadowColor: colors.accent,
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 12,
+  },
+  progressTouchArea: {
+    position: 'absolute',
+    top: -6,
+    left: 0,
+    right: 0,
+    height: 14,
+    justifyContent: 'center',
+  },
+  progressLine: {
+    height: 3,
+    backgroundColor: colors.textTertiary + '30',
+  },
+  progressFill: {
+    height: '100%',
+    backgroundColor: colors.accent,
+  },
+  cover: {
+    width: 40,
+    height: 40,
+    borderRadius: 6,
+    marginRight: 10,
+  },
+  coverPlaceholder: {
+    backgroundColor: colors.background,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  discRing: {
-    position: 'absolute',
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    borderWidth: 1,
-    borderColor: colors.accentDim + '30',
+  coverIcon: {
+    fontSize: 18,
   },
-  discCenter: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    backgroundColor: colors.background,
+  info: {
+    flex: 1,
+    marginRight: 8,
+  },
+  title: {
+    color: colors.textPrimary,
+    fontSize: 13,
+    fontWeight: '500',
+  },
+  subtitle: {
+    color: colors.textSecondary,
+    fontSize: 11,
+    marginTop: 1,
+    textTransform: 'capitalize',
+  },
+  remaining: {
+    color: colors.textTertiary,
+    fontSize: 11,
+    marginRight: 8,
+  },
+  playButton: {
+    width: 40,
+    height: 40,
     alignItems: 'center',
     justifyContent: 'center',
   },
   playIcon: {
     width: 0,
     height: 0,
-    borderLeftWidth: 8,
-    borderTopWidth: 5,
-    borderBottomWidth: 5,
+    borderLeftWidth: 12,
+    borderTopWidth: 7,
+    borderBottomWidth: 7,
     borderLeftColor: colors.accent,
     borderTopColor: 'transparent',
     borderBottomColor: 'transparent',
-    marginLeft: 2,
+    marginLeft: 3,
   },
   pauseIcon: {
     flexDirection: 'row',
-    gap: 2,
+    gap: 4,
   },
   pauseBar: {
-    width: 3,
-    height: 10,
+    width: 4,
+    height: 16,
     backgroundColor: colors.accent,
     borderRadius: 1,
-  },
-  title: {
-    color: colors.textSecondary,
-    fontSize: 10,
-    marginTop: 4,
-    maxWidth: 120,
-    textAlign: 'center',
   },
 });
