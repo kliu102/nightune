@@ -94,6 +94,10 @@ export function PlayerScreen() {
     player.seekTo(value);
   }, [player]);
 
+  const handleSkipIntro = () => {
+    player.seekTo(Math.min(player.positionSeconds + skipSeconds, player.durationSeconds));
+  };
+
   if (!player.currentTrack) {
     return (
       <View style={styles.container}>
@@ -121,10 +125,6 @@ export function PlayerScreen() {
 
   const duration = player.durationSeconds || 1;
   const position = player.positionSeconds;
-
-  const handleSkipIntro = () => {
-    player.seekTo(Math.min(position + skipSeconds, duration));
-  };
 
   return (
     <View style={styles.container}>

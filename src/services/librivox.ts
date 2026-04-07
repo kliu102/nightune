@@ -32,7 +32,7 @@ export async function searchAudiobooks(
   query: string,
   limit: number = 10,
 ): Promise<LibrivoxBook[]> {
-  const cacheKey = `librivox:search:${query}`;
+  const cacheKey = `librivox:search:v2:${query}`;
   const cached = await cacheGet<LibrivoxBook[]>(cacheKey);
   if (cached) return cached;
 
@@ -45,14 +45,14 @@ export async function searchAudiobooks(
 
   let response = await fetch(`${API_BASE}/audiobooks/?${titleParams}`);
 
-  // If no title match, fall back to full-text search
+  // If no title match, try author search as fallback
   if (response.status === 404) {
-    const searchParams = new URLSearchParams({
+    const authorParams = new URLSearchParams({
       format: 'json',
-      search: query,
+      author: `^${query}`,
       limit: String(limit),
     });
-    response = await fetch(`${API_BASE}/audiobooks/?${searchParams}`);
+    response = await fetch(`${API_BASE}/audiobooks/?${authorParams}`);
   }
 
   if (response.status === 404) {

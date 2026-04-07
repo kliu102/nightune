@@ -72,6 +72,7 @@ export function DiscoverScreen() {
   const [selectedBook, setSelectedBook] = useState<AudiobookInfo | null>(null);
 
   const [loading, setLoading] = useState(false);
+  const [hasSearched, setHasSearched] = useState(false);
   const [activeGenre, setActiveGenre] = useState<string | null>(null);
   const [addingIds, setAddingIds] = useState<Set<string>>(new Set());
   const [existingUrls, setExistingUrls] = useState<Set<string>>(new Set());
@@ -103,6 +104,7 @@ export function DiscoverScreen() {
         setBookList([]);
         setSelectedBook(null);
         setActiveGenre(null);
+        setHasSearched(false);
         setExpandedShelf(null);
         setExpandedBooks([]);
         setExpandedHasMore(true);
@@ -163,6 +165,7 @@ export function DiscoverScreen() {
   const handleSearch = useCallback(async () => {
     if (!query.trim()) return;
     setLoading(true);
+    setHasSearched(true);
     setSelectedBook(null);
     setActiveGenre(null);
 
@@ -621,8 +624,8 @@ export function DiscoverScreen() {
         />
       )}
 
-      {/* Discovery sections (visible when no search results or book selected) */}
-      {!loading && !selectedBook && !expandedShelf && sourceTab === 'books' && bookList.length === 0 && (
+      {/* Discovery sections (visible when no active search, genre, or book selected) */}
+      {!loading && !selectedBook && !expandedShelf && sourceTab === 'books' && bookList.length === 0 && !hasSearched && !activeGenre && !selectedLanguage && (
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.discoveryContent}>
           {/* Genre browse */}
           <View style={styles.browseContainer}>
@@ -815,8 +818,11 @@ export function DiscoverScreen() {
           </Text>
         </View>
       )}
-      {!loading && sourceTab === 'books' && bookList.length === 0 && !selectedBook && query.length > 0 && !activeGenre && (
-        <Text style={styles.emptyText}>No audiobooks found. Try a different search.</Text>
+      {!loading && sourceTab === 'books' && bookList.length === 0 && !selectedBook && hasSearched && !activeGenre && (
+        <>
+          <Text style={styles.emptyText}>No audiobooks found.</Text>
+          <Text style={styles.emptySubtext}>LibriVox only has public domain books (published before 1929).</Text>
+        </>
       )}
     </View>
   );
@@ -1056,6 +1062,13 @@ const styles = StyleSheet.create({
     ...typography.sourceMeta,
     textAlign: 'center',
     paddingTop: 40,
+  },
+  emptySubtext: {
+    color: colors.textTertiary,
+    ...typography.sourceMeta,
+    textAlign: 'center',
+    paddingTop: 8,
+    paddingHorizontal: spacing.screenPadding,
   },
   hintContainer: {
     paddingTop: 60,

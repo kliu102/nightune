@@ -38,8 +38,22 @@ export function getLocalUri(
   contentId: number | string,
   remoteUrl: string,
 ): string {
+  // Check downloaded audio cache
   const file = localFile(contentId);
   if (file.exists) return file.uri;
+
+  // Check transcription cache (audio downloaded for subtitle generation)
+  if (remoteUrl.startsWith('http')) {
+    const urlFilename = remoteUrl.split('/').pop();
+    if (urlFilename) {
+      const transcriptionDir = new Directory(Paths.cache, 'transcription');
+      if (transcriptionDir.exists) {
+        const cached = new File(transcriptionDir, urlFilename);
+        if (cached.exists && cached.size > 0) return cached.uri;
+      }
+    }
+  }
+
   return remoteUrl;
 }
 

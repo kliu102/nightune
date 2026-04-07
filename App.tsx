@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { StatusBar } from 'expo-status-bar';
-import { View, AppState, Animated, type AppStateStatus } from 'react-native';
+import { View, Animated } from 'react-native';
 import * as SplashScreen from 'expo-splash-screen';
 import { NavigationContainer, DefaultTheme, useNavigation } from '@react-navigation/native';
 import { createBottomTabNavigator, type BottomTabBarProps } from '@react-navigation/bottom-tabs';
@@ -13,20 +13,15 @@ import { initializeDatabase } from './src/db/schema';
 import {
   getSourceId,
   insertContent,
-  getAllPlaybackEvents,
-  insertSleepSession,
-  getContentById,
 } from './src/db/queries';
 import { PlayerProvider } from './src/components/PlayerProvider';
 import { MiniPlayer } from './src/components/MiniPlayer';
-import { MorningPrompt } from './src/components/MorningPrompt';
 import { BrowseScreen } from './src/screens/BrowseScreen';
 import { PlayerScreen } from './src/screens/PlayerScreen';
 import { ProfileScreen } from './src/screens/ProfileScreen';
 import { DiscoverScreen } from './src/screens/DiscoverScreen';
 import { usePlaybackLogger } from './src/hooks/usePlaybackLogger';
 import { STARTER_PACK } from './src/data/starterPack';
-import { detectSleepOnset, shouldShowMorningPrompt } from './src/services/sleepDetection';
 import { setPreviousTab } from './src/utils/navigation';
 
 const Tab = createBottomTabNavigator();
@@ -67,9 +62,6 @@ function AppContent() {
     });
     return unsubscribe;
   }, [navigation]);
-  const [showMorningPrompt, setShowMorningPrompt] = useState(false);
-  const [lastTrackTitle, setLastTrackTitle] = useState<string>();
-  const [lastContentId, setLastContentId] = useState<number>();
 
   // Load starter pack on first launch
   useEffect(() => {
@@ -103,50 +95,6 @@ function AppContent() {
       }
     })();
   }, [db]);
-
-  // Check for morning prompt on app foreground
-  useEffect(() => {
-    const checkMorningPrompt = async () => {
-      const events = await getAllPlaybackEvents(db);
-      if (events.length === 0) return;
-
-      const lastEvent = events[events.length - 1];
-      if (shouldShowMorningPrompt(lastEvent.timestamp)) {
-        const onset = detectSleepOnset(events);
-        if (onset) {
-          setLastContentId(onset.lastContentId);
-          const content = await getContentById(db, onset.lastContentId);
-          setLastTrackTitle(content?.title);
-          setShowMorningPrompt(true);
-        }
-      }
-    };
-
-    const sub = AppState.addEventListener('change', (state: AppStateStatus) => {
-      if (state === 'active') checkMorningPrompt();
-    });
-
-    checkMorningPrompt();
-    return () => sub.remove();
-  }, [db]);
-
-  const handleMorningSubmit = async (rating: number) => {
-    const today = new Date().toISOString().split('T')[0];
-    const events = await getAllPlaybackEvents(db);
-    const onset = detectSleepOnset(events);
-    await insertSleepSession(
-      db,
-      today,
-      onset?.sleepOnsetTime ?? null,
-      lastContentId ?? null,
-      rating,
-    );
-    setShowMorningPrompt(false);
-  };
-
-  const handleMorningSkip = () => {
-    setShowMorningPrompt(false);
-  };
 
   return (
     <PlayerProvider onPlaybackEvent={logEvent}>
@@ -212,13 +160,6 @@ function AppContent() {
             }}
           />
         </Tab.Navigator>
-
-        <MorningPrompt
-          visible={showMorningPrompt}
-          lastTrackTitle={lastTrackTitle}
-          onSubmit={handleMorningSubmit}
-          onSkip={handleMorningSkip}
-        />
       </View>
     </PlayerProvider>
   );
